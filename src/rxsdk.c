@@ -294,6 +294,14 @@ void rxs_close(RxsPort *p)
 
 static short c_apid = -1;
 static int c_init;
+static void (*c_other)(short *msg);     /* the client's own messages */
+
+void rxs_client_attach(short apid, void (*fn)(short *msg))
+{
+    c_apid = apid;
+    c_init = 1;
+    c_other = fn;
+}
 
 /* the AES as a client (once), where STREX can work: 0 ok, -1 not */
 static int client_init(void)
@@ -321,6 +329,7 @@ static short lookup(const char *port, volatile int *brk)
                         msg, 100L, &d, &d, &d, &d, &d, &d);
         if ((ev & MU_MESAG) && msg[0] == RXS_PORT && !strncmp((char *)(msg + 4), name, 8))
             return msg[3] >= 0 ? msg[3] : -1;
+        if ((ev & MU_MESAG) && c_other && (msg[0] < RXS_HELLO || msg[0] > RXS_FREE)) c_other(msg);
         if (brk && *brk) return -2;
     }
     return -1;
@@ -379,6 +388,7 @@ int rxs_send(const char *port, const char *cmd, long cmdlen, int wantres,
         ev = evnt_multi(MU_MESAG | MU_TIMER, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                         msg, 200L, &d, &d, &d, &d, &d, &d);
         if ((ev & MU_MESAG) && msg[0] == RXS_REPLY && msg_ptr(msg) == (void *)m) break;
+        if ((ev & MU_MESAG) && c_other && (msg[0] < RXS_HELLO || msg[0] > RXS_FREE)) c_other(msg);
         /* Control-C, or the host has gone: give up, and leave the
          * message allocated in case the host still writes to it */
         if (brk && *brk) return RXS_BREAK;
@@ -405,6 +415,7 @@ void rxs_client_exit(void)
     if (c_apid >= 0) appl_exit();
     c_apid = -1;
     c_init = 0;
+    c_other = 0;
 }
 
 /* ===================================================================== */
@@ -647,6 +658,7 @@ int rxs_send(const char *port, const char *cmd, long cmdlen, int wantres,
 }
 
 void rxs_client_exit(void) {}
+void rxs_client_attach(short apid, void (*fn)(short *msg)) { (void)apid; (void)fn; }
 
 int rxs_exists(const char *port)
 {

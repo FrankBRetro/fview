@@ -1,4 +1,4 @@
-# FView 1.9 — GEM file viewer and FConv picture converter for TOS, MultiTOS, MiNT and MagiC
+# FView 1.11 — GEM file viewer and FConv picture converter for TOS, MultiTOS, MiNT and MagiC
 
 FView (`fview.prg`) starts with its menu bar and an **iconified main window**. Drop files
 on it (or on any fview window) from the desktop, open them with **File ›

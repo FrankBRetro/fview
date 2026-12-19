@@ -164,6 +164,11 @@ int  rxs_send(const char *port, const char *cmd, long cmdlen, int wantres,
               long *rc, char **res, long *reslen, volatile int *brk);
 void rxs_client_exit(void);     /* at the end of the program            */
 
+/* A client that is a GEM program itself (RX.PRG): use its ap_id rather
+ * than an appl_init() of the SDK's own, and hand fn the messages that
+ * arrive while the SDK waits for REXXD or a reply (its window's). */
+void rxs_client_attach(short apid, void (*fn)(short *msg));
+
 /* 1 if a program has that port now (REXXD asked), else 0 */
 int  rxs_exists(const char *port);
 

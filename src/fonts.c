@@ -152,6 +152,22 @@ int font_pick(FONTSET *fs, const char *name, int family, int attr, int *fx)
         if (fs->ital[i] == wi) sc += 10;
         if (sc > bs) bs = sc, best = i;
     }
+    if (best < 0 && family != FF_MONO) {
+        /* none of that family: another proportional outline font still
+         * reads far better than the system font spread out to the text's
+         * width (the free Bitstream fonts XGDOS comes with are Charter and
+         * Courier only, with no sans serif for Helvetica, say) */
+        int alt = family == FF_SANS ? FF_SERIF : FF_SANS;
+        for (i = 0; i < fs->n; i++) {
+            int sc;
+            if (fs->id[i] == 1 || fs->fam[i] == FF_MONO || fs->fam[i] == FF_SCRIPT)
+                continue;
+            sc = fs->fam[i] == alt ? 20 : 10;
+            if (fs->bold[i] == wb) sc += 10;
+            if (fs->ital[i] == wi) sc += 10;
+            if (sc > bs) bs = sc, best = i;
+        }
+    }
     if (best < 0)
         return 1;                          /* system font */
     *fx = (wb && !fs->bold[best] ? TA_BOLD : 0) | (wi && !fs->ital[best] ? TA_ITALIC : 0);

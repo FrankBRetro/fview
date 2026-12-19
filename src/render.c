@@ -1283,9 +1283,34 @@ void pdf_draw_page(int h, const u8 *blob, long off, int ox, int oy,
                         for (k = 0; k < chunk; k++)
                             buf[k] = s[start + k] ? (char)s[start + k] : ' ';
                         buf[k] = 0;
-                        if (cw > 4 && chunk > 1 && !natural)
-                            v_justified(h, cx, Y, buf, cw, 0, 1);
-                        else
+                        if (cw > 4 && chunk > 1 && !natural) {
+                            /* the screen's font can be wider than the
+                             * PDF's at this size: then squeezing it into
+                             * the PDF's width runs the letters into each
+                             * other, so it is drawn smaller instead */
+                            short ext[8], tw;
+                            int nh = curh;
+                            vqt_extent(h, buf, ext);
+                            tw = (short)(ext[2] - ext[0]);
+                            if (curfont != 1 && tw > 0 && curh > 4) {
+                                /* an outline (GDOS) font: sized so the
+                                 * text fills the PDF's width as set, the
+                                 * one measure the PDF gives exactly; the
+                                 * height alone comes out too small or
+                                 * too big when the font isn't the PDF's */
+                                nh = (int)((long)curh * cw / tw);
+                                if (nh < curh / 2) nh = curh / 2;
+                                if (nh > curh * 3 / 2) nh = curh * 3 / 2;
+                            } else if (tw > cw + cw / 16 && curh > 4)
+                                nh = (int)((long)curh * cw / tw);   /* system font: smaller only */
+                            if (nh < 4) nh = 4;
+                            if (nh != curh) {
+                                vst_height(h, nh, &d, &d, &d, &d);
+                                v_justified(h, cx, Y, buf, cw, 0, 1);
+                                vst_height(h, curh, &d, &d, &d, &d);
+                            } else
+                                v_justified(h, cx, Y, buf, cw, 0, 1);
+                        } else
                             v_gtext(h, cx, Y, buf);
                         start += chunk;
                     }
