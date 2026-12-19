@@ -28,6 +28,41 @@ Medium resolution pictures are shown with their tall pixels in proportion
 (see *Pixel shape*). Multi-palette pictures are converted to true colour
 and then dithered to the screen like any other picture.
 
+## New in 1.11: STREX scripting
+
+FView has a STREX port, `FVIEW.1`, so scripts (STREX is the Atari's ARexx)
+can open pictures, use the picture tools on them and save them. It needs
+STREX's `REXXD.PRG` under MiNT (MultiTOS, XaAES), MagiC or Geneva; on plain
+TOS FView runs as before without a port, and `STREX=OFF` in the environment
+turns it off anywhere. Not in the PC GEM version.
+
+Loading and the picture tools run as jobs (in the background worker under
+MiNT), so FView stays non-modal: those commands answer when the job is
+done, and the script waits for them meanwhile. Commands work on the
+script's window: the one `OPEN` made last, or `WINDOW n`, else the top one.
+Return codes are ARexx's (0 done, 5 not possible now, 10 failed, 20
+unknown); with `OPTIONS RESULTS`, `RESULT` has the answer.
+
+| Command | What it does |
+|---|---|
+| `OPEN file` (or `IMPORT`) | opens any picture or document FView reads in a new window; answers when it is loaded. RESULT: the window's number |
+| `WINDOW n` / `WINDOWS` | the script's window / RESULT `"n file;n file..."` |
+| `INFO` | RESULT `"width height INDEXED\|RGB colours"` |
+| `COUNT` | Count colours. RESULT `"real seen used"`: colours in the picture, on the screen, palette entries used |
+| `RESIZE w [h] [SMOOTH]` | Resize; `w`/`h` in pixels or `50%`; without `h` in proportion. RESULT as `INFO` |
+| `REDUCE n` | Reduce to `n` colours (2-256), dithered as the preferences say. RESULT as `INFO` |
+| `SHARE ON\|OFF` | Share one palette between all pictures (palette screens); `ON` answers when the palette is made |
+| `REMAP [file.PAL]` | maps the picture onto the shared palette (after `SHARE ON`) or onto a palette file's |
+| `SAVE file [DITHERED]` | Save as IMG: the picture itself, or as shown on the screen |
+| `SAVEPALETTE file` | the shared palette, or the picture's, as a .PAL file |
+| `EXPORT file [IMG\|PDF] [ORIGINAL\|TRUE\|SCREEN\|MONO] [maxw maxh]` | converts the window's file as FConv does: IMG or PDF, in its own colours, true colour, the screen's or black and white, shrunk to fit if sizes are given |
+| `ZOOM FIT\|REAL`, `ACTIVATE`, `CLOSE` | the window |
+| `VERSION`, `QUIT` | |
+
+Example scripts are in `strex/`: `FVSHRINK.REX` (a picture at half size
+in 16 colours, as an IMG), `FVSHARE.REX` (pictures mapped onto one shared
+palette, which is saved too) and `FVCOUNT.REX` (colour counts).
+
 ## New in 1.9
 
 - **FView for PC GEM** (FreeGEM / OpenGEM on DOS, `pcgem/`): `FVIEW.APP` and

@@ -1670,7 +1670,28 @@ static void take_display(VWIN *w, JOB *j, JOBRES *r)
     }
 }
 
+static void job_finished(VWIN *w, JOB *j);
+
+/* a job is over: FView deals with it, then a STREX script waiting for
+ * it gets its answer */
 void win_job_finished(VWIN *w, JOB *j)
+{
+    int op = j->q.op, err = j->res.err;
+    job_finished(w, j);
+#ifndef PCGEM
+    fv_rexx_job_done(w, op, err);
+#else
+    (void)op; (void)err;
+#endif
+}
+
+#ifndef PCGEM
+#define SCRIPTED(w, op) fv_rexx_waiting(w, op)
+#else
+#define SCRIPTED(w, op) 0
+#endif
+
+static void job_finished(VWIN *w, JOB *j)
 {
     JOBRES *r = &j->res;
     int i, op = j->q.op;
@@ -1707,7 +1728,7 @@ void win_job_finished(VWIN *w, JOB *j)
                 start_render(w);
                 return;
             }
-            if (r->err != E_CANCEL)
+            if (r->err != E_CANCEL && !SCRIPTED(w, op))
                 alert_rs(op_alert(op), base_name(w->path),
                          r->detail[0] ? r->detail : fv_errstr(r->err));
             doc_size(w);
@@ -1737,7 +1758,9 @@ void win_job_finished(VWIN *w, JOB *j)
         win_redraw_all(w);
         picdlg_refresh(w);
         menu_update();
-        if (w->img.im.type == IT_INDEXED)
+        if (SCRIPTED(w, OP_COUNT))
+            ;                             /* the script gets the numbers */
+        else if (w->img.im.type == IT_INDEXED)
             alert_rs(S_AL_CNT_PAL, base_name(w->path), w->cnt_real, w->cnt_used,
                      w->img.im.ncolors, w->cnt_seen);
         else
@@ -2471,7 +2494,7 @@ static void tc_getrow(void *ctx, long y, u8 *rgb)
     }
 }
 
-static void save_img(VWIN *w, int dithered, const char *path);
+static int save_img(VWIN *w, int dithered, const char *path);
 
 /* a save waiting for the answer to "Replace it?", one per question */
 typedef struct { VWIN *w; int dithered; char path[256]; } SAVEQ;
@@ -2481,7 +2504,11 @@ static void save_answer(int b, void *ctx)
     SAVEQ *q = ctx;
     VWIN *w = q->w;
     if (b == 1 && w->kind == K_IMAGE && w->img.im.px && !win_busy(w))
-        save_img(w, q->dithered, q->path);
+    {
+        int e = save_img(w, q->dithered, q->path);
+        if (e && e != E_CANCEL)
+            alert_rs(S_AL_SAVEFAIL, fv_errstr(e));
+    }
     free(q);
 }
 
@@ -2515,16 +2542,20 @@ void win_save_img(VWIN *w, int dithered)
         alert_ask(2, save_answer, q, w, S_AL_EXISTS);
         return;
     }
-    save_img(w, dithered, path);
+    {
+        int e = save_img(w, dithered, path);
+        if (e && e != E_CANCEL)
+            alert_rs(S_AL_SAVEFAIL, fv_errstr(e));
+    }
 }
 
-static void save_img(VWIN *w, int dithered, const char *path)
+static int save_img(VWIN *w, int dithered, const char *path)
 {
     PROG pg;
     int e;
 
     if (!win_begin_op(w, ST_SAVING, rs(S_PR_SAVING), &pg))
-        return;
+        return E_NOMEM;
     if (!dithered)
         e = img_save(path, &w->img.im, &prefs, &pg);
     else if (dinfo.truecolor)
@@ -2567,6 +2598,26 @@ static void save_img(VWIN *w, int dithered, const char *path)
         }
     }
     win_end_op(w);
-    if (e && e != E_CANCEL)
-        alert_rs(S_AL_SAVEFAIL, fv_errstr(e));
+    return e;
 }
+
+/* Save as IMG to a name a script gave: 0, or the error */
+int win_save_img_to(VWIN *w, int dithered, const char *path)
+{
+    if (w->kind != K_IMAGE || !w->img.im.px || win_busy(w))
+        return E_FORMAT;
+    return save_img(w, dithered, path);
+}
+
+/* the shared palette, when there is one ready: its entries, else 0 */
+int win_shared_palette(u8 *pal)
+{
+    int n = scr_planes >= 8 ? 256 : 1 << scr_planes;
+    if (!share_pal || !share_ok || !share_possible())
+        return 0;
+    memcpy(pal, share_rgb, n * 3);
+    return n;
+}
+
+int win_share_possible(void) { return share_possible(); }
+int win_share_busy(void) { return share_job != 0; }

@@ -188,6 +188,20 @@ void  win_dlg_redraw(VWIN *w, GRECT *area);
 void  win_dlg_click(VWIN *w, int mx, int my);
 void  progdlg_close(VWIN *w);
 void  win_save_img(VWIN *w, int dithered);
+int   win_save_img_to(VWIN *w, int dithered, const char *path);   /* 0 or error */
+int   win_shared_palette(u8 *pal);       /* entries of the shared palette, or 0 */
+int   win_share_possible(void);
+int   win_share_busy(void);              /* the shared palette is being made */
+
+/* fvrexx.c: the STREX port FVIEW.1 (not on PC GEM) */
+void  fv_quit(void);
+void  fv_rexx_open(void);
+void  fv_rexx_close(void);
+int   fv_rexx_message(short *msg, int later);
+int   fv_rexx_pending(void);
+void  fv_rexx_idle(void);
+int   fv_rexx_waiting(VWIN *w, int op);
+void  fv_rexx_job_done(VWIN *w, int op, int err);
 int   win_begin_op(VWIN *w, int state, const char *verb, PROG *pg);
 void  win_end_op(VWIN *w);
 void  win_shutdown(void);

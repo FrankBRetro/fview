@@ -610,6 +610,8 @@ static void quit(void)
     job_kill_all();
 }
 
+void fv_quit(void) { quit(); }          /* STREX's QUIT */
+
 static void do_menu(int title, int item)
 {
     VWIN *w = cur_win();
@@ -824,11 +826,19 @@ static void av_hello(void)
 
 /* ------------------------------------------------------------ messages */
 
+static int in_coop;
+
 void gui_dispatch_message(short *msg)
 {
     VWIN *w;
     GRECT *r = (GRECT *)&msg[4];
 
+#ifndef PCGEM
+    /* STREX first (msg[3] isn't a window); while a cooperative job runs,
+       its commands wait for the main loop */
+    if (fv_rexx_message(msg, in_coop))
+        return;
+#endif
     if (wd_message(msg))                   /* alerts, Reduce, Resize */
         return;
     w = win_find(msg[3]);
@@ -1037,8 +1047,6 @@ void gui_handle_button(int mx, int my, int mb, int ks, int clicks)
 
 /* --------------------------------------------------------- event loop */
 
-static int in_coop;
-
 int gui_coop_poll(void)
 {
     short msg[8], mx, my, mb, ks, key, clicks, ev;
@@ -1215,6 +1223,9 @@ int main(int argc, char **argv)
         shel_write(9, 1, 0, 0L, 0L);          /* AP_TERM */
     if (_AESnumapps != 1 || _AESversion >= 0x0400)
         menu_register(ap_id, "  FView");
+#ifndef PCGEM
+    fv_rexx_open();                           /* FVIEW.1, where STREX can work */
+#endif
 
     menu = build_menu();
     menu_bar(menu, 1);
@@ -1231,6 +1242,10 @@ int main(int argc, char **argv)
     while (!quitting) {
         short msg[8], mx, my, mb, ks, key, clicks, ev;
         long timer = job_any_active() ? 100L : 400L;
+#ifndef PCGEM
+        if (fv_rexx_pending())
+            timer = 0;                        /* script commands kept */
+#endif
         ev = evnt_multi(MU_MESAG | MU_KEYBD | MU_BUTTON | MU_TIMER,
                         0x102, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                         msg, timer, &mx, &my, &mb, &ks, &key, &clicks);
@@ -1244,9 +1259,15 @@ int main(int argc, char **argv)
         job_run_pending();          /* TOS / workers off: one at a time */
         win_prepare_pending();      /* PDF page images, text layout, with progress */
         win_share_pending();        /* a shared palette that had to wait */
+#ifndef PCGEM
+        fv_rexx_idle();
+#endif
         update_pointer();
         pal_check_top();
     }
+#ifndef PCGEM
+    fv_rexx_close();
+#endif
 
     if (bee_on)
         graf_mouse(ARROW, 0);

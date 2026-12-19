@@ -47,10 +47,10 @@ DIR_cf     = /cf
 CORE = jobcore.c jobexec.c util.c rd.c dither.c palette.c img_save.c convert.c pdf_save.c \
        arcio.c deflate.c dec_st.c dec_gem.c dec_gif.c dec_iff.c dec_bmp.c dec_img.c \
        dec_stb.c dec_text.c dec_pdf.c
-GUI  = main.c win.c render.c fonts.c job.c print.c prefs.c tree.c picdlg.c wdlg.c
+GUI  = main.c win.c render.c fonts.c job.c print.c prefs.c tree.c picdlg.c wdlg.c fvrexx.c rxsdk.c
 CONV = fconv.c job.c wdlg.c
 HDRS = src/fview.h src/gemui.h src/job.h src/doc.h src/rd.h src/arcio.h src/deflate.h \
-       src/palette.h src/wdlg.h src/fvrsc.h src/fcrsc.h
+       src/palette.h src/wdlg.h src/fvrsc.h src/fcrsc.h src/rexxst.h
 
 # resource files: English, German, French, Italian, Spanish, Czech
 RSCS = fview.rsc fviewde.rsc fviewfr.rsc fviewit.rsc fviewes.rsc fviewcz.rsc \
