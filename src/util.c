@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <ctype.h>
+#include <mintbind.h>
 #include "fview.h"
 #include "doc.h"
 
@@ -77,6 +78,99 @@ const char *fv_errstr(int e)
     case E_WRITE:  return fv_err_text[6];
     }
     return fv_err_text[7];
+}
+
+/* ---------------------------------------------------------- file names */
+
+/* The longest file name the drive of folder dir takes (Dpathconf mode 3):
+ * 12 for 8.3 names, also when the system can't say (plain TOS has no
+ * Dpathconf and answers EINVFN).                                       */
+int fv_name_max(const char *dir)
+{
+    long n = Dpathconf(dir, 3);
+    if (n <= 12)
+        return 12;
+    return n > 255 ? 255 : (int)n;
+}
+
+/* dir followed by name in dst (size bytes); 0 if that doesn't fit */
+int fv_join(char *dst, size_t size, const char *dir, const char *name)
+{
+    size_t a = strlen(dir), b = strlen(name);
+    if (a + b + 1 > size)
+        return 0;
+    memmove(dst, dir, a);           /* dst may be dir itself */
+    memcpy(dst + a, name, b + 1);
+    return 1;
+}
+
+/* A name for a file the program makes in folder dir, from the name of
+ * the file it comes from (src, with or without a path): its stem, then
+ * num if num > 0, then ext ("IMG"). On a drive with long names the stem
+ * stays as it is (spaces and all), up to what the drive takes, and the
+ * extension follows its case. On a TOS drive it is a proper 8.3 name:
+ * the stem cut to 8 characters with the number, characters 8.3 names
+ * can't have turned into '_'. Never names of the LONGNA~1 kind.
+ * 0 if no name fits in size bytes.                                     */
+int fv_make_name(char *name, size_t size, const char *dir, const char *src,
+                 const char *ext, int num)
+{
+    char stem[256], tail[16];
+    const char *b, *dot;
+    int max = fv_name_max(dir), lower = 0, i, n, room;
+    b = strrchr(src, '\\');
+    if (!b)
+        b = strrchr(src, '/');
+    b = b ? b + 1 : src;
+    dot = strrchr(b, '.');
+    n = (dot && dot > b) ? (int)(dot - b) : (int)strlen(b);
+    if (n > 250)
+        n = 250;
+    memcpy(stem, b, (size_t)n);
+    stem[n] = 0;
+    if (!n)
+        strcpy(stem, "PICTURE");
+    tail[0] = 0;
+    if (num > 0)
+        sprintf(tail, "%d", num);
+    if (max <= 12)
+    {
+        /* 8.3: what TOS file systems take */
+        for (i = 0; stem[i]; i++)
+        {
+            unsigned char c = (unsigned char)stem[i];
+            if (c <= ' ' || strchr(".*?\\/:\"<>|+,;=[]", c))
+                stem[i] = '_';
+        }
+        room = 8 - (int)strlen(tail);
+        if ((int)strlen(stem) > room)
+            stem[room] = 0;
+        if (strlen(ext) > 3)
+            return 0;
+    }
+    else
+    {
+        for (i = 0; stem[i]; i++)
+            if (stem[i] >= 'a' && stem[i] <= 'z')
+                lower = 1;
+        room = max - (int)strlen(tail) - 1 - (int)strlen(ext);
+        if (room < 1)
+            return 0;
+        if ((int)strlen(stem) > room)
+            stem[room] = 0;
+    }
+    if (strlen(stem) + strlen(tail) + 1 + strlen(ext) + 1 > size)
+        return 0;
+    strcpy(name, stem);
+    strcat(name, tail);
+    strcat(name, ".");
+    n = (int)strlen(name);
+    strcat(name, ext);
+    if (lower)                      /* "picture.img" beside "picture.png" */
+        for (i = n; name[i]; i++)
+            if (name[i] >= 'A' && name[i] <= 'Z')
+                name[i] += 'a' - 'A';
+    return 1;
 }
 
 /* ------------------------------------------------------------ detection */

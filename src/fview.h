@@ -194,6 +194,11 @@ enum { RB_ORIG = 0, RB_DISP, RB_DOC, RB_MAX };
 #define E_WRITE    -6
 
 const char *fv_errstr(int e);
+/* file names (util.c): long names where the drive takes them, 8.3 on TOS */
+int fv_name_max(const char *dir);
+int fv_join(char *dst, size_t size, const char *dir, const char *name);
+int fv_make_name(char *name, size_t size, const char *dir, const char *src,
+                 const char *ext, int num);
 extern const char *fv_err_text[8];   /* translations go here */
 extern char fv_errdetail[80];
 

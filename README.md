@@ -236,6 +236,19 @@ dropped on their own).
   questions close with it. Only when the AES has no window left does an
   alert fall back to the AES's own (modal) one. The file selector is the
   AES's (or its replacement's) and stays modal.
+- **Long file names**: FView and FConv tell an AES 4 (or MagiC) that
+  they take long names from the file selector (`shel_write` 9 with
+  `0x0101`, never on older AESes: TOS 1.04 and 2.06 would try to start a
+  program from it on quitting), and every file selector buffer is 256
+  bytes. Names they make themselves — the suggested `.IMG` and `.PAL`
+  names, FConv's output files — keep the source's long name (spaces,
+  several dots and all) where the destination drive takes long names
+  (`Dpathconf` mode 3), with the extension in the same case, and are
+  proper 8.3 names on a TOS drive (`My_first.IMG`), never `LONGNA~1`
+  ones. FConv reads folders with `Dopendir`/`Dreaddir` wherever there is
+  one (MiNT, MagiC) and with `Fsfirst`/`Fsnext` on plain TOS. Names from
+  the command line come through `argv`, and names in `VA_START` and drag
+  and drop may be quoted, so spaces are fine.
 - **How many windows**: FView has no limit of its own; the AES decides.
   Plain TOS has 7 windows for all programs together, MagiC 16 unless
   `#_WND` in `MAGX.INF` sets more (up to 64), MultiTOS and XaAES as many

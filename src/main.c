@@ -577,9 +577,11 @@ static void cycle_windows(void)
     menu_update();
 }
 
+/* The file selector's path and name buffers are 256 bytes each: an AES
+   that hands out long names (shel_write 9, 0x0100) can fill them.     */
 static void do_open(void)
 {
-    char path[256], name[64];
+    char path[256], name[256];
     if (!last_dir[0]) {
         last_dir[0] = Dgetdrv() + 'A';
         last_dir[1] = ':';
@@ -595,7 +597,8 @@ static void do_open(void)
         char *s = strrchr(path, '\\');
         if (s) s[1] = 0;
         strcpy(last_dir, path);
-        strcat(path, name);
+        if (!fv_join(path, sizeof path, path, name))
+            return;                         /* longer than a path can be */
     }
     if (name[0])
         open_file(path);
@@ -1218,9 +1221,12 @@ int main(int argc, char **argv)
         _AESversion, _AESnumapps, aes_iconify, aes_3d, scr_w, scr_h, scr_planes,
         dinfo.truecolor, cell_w, cell_h);
 
-    /* tell the AES what we understand */
+    /* tell the AES what we understand: AP_TERM (0x0001, FView quits on
+       it) and long file names from the file selector (0x0100; every
+       file selector buffer is 256 bytes). Never on older AESes: TOS 1.04
+       and 2.06 would try to start a program from it when FView quits. */
     if (_AESversion >= 0x0400 || aes_magic)
-        shel_write(9, 1, 0, 0L, 0L);          /* AP_TERM */
+        shel_write(9, 0x0101, 0, 0L, 0L);
     if (_AESnumapps != 1 || _AESversion >= 0x0400)
         menu_register(ap_id, "  FView");
 #ifndef PCGEM

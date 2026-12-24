@@ -9,6 +9,7 @@
 static __inline__ long Dopendir(const char *n, short f) { (void)n; (void)f; return 0xFF000000L | (PC_EINVFN & 0xFFFFFF); }
 static __inline__ long Dreaddir(short l, long h, char *b) { (void)l; (void)h; (void)b; return PC_EINVFN; }
 static __inline__ long Dclosedir(long h) { (void)h; return PC_EINVFN; }
+static __inline__ long Dpathconf(const char *n, short w) { (void)n; (void)w; return PC_EINVFN; }   /* DOS: 8.3 */
 static __inline__ long Fpipe(short *fd) { (void)fd; return PC_EINVFN; }
 static __inline__ long Fcntl(short fd, long a, short c) { (void)fd; (void)a; (void)c; return PC_EINVFN; }
 static __inline__ long Pexec(short m, const char *p, const void *t, const void *e)

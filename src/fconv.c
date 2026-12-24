@@ -368,28 +368,31 @@ static void scan_dir(const char *dir, int depth)
     strcpy(base, dir);
     if (n && base[n - 1] != '\\' && base[n - 1] != '/')
         strcat(base, "\\");
-    if (have_mint) {
-        /* Dopendir/Dreaddir: long names on MiNT file systems */
+    {
+        /* Dopendir/Dreaddir give long names (MiNT, MagiC); plain TOS
+           answers EINVFN and gets Fsfirst/Fsnext, which give 8.3 ones */
         long h = Dopendir(base, 0);
         char buf[260];
-        if ((h & 0xFF000000L) == 0xFF000000L)
+        if (h != -32L) {
+            if ((h & 0xFF000000L) == 0xFF000000L)
+                return;
+            while (Dreaddir(sizeof buf, h, buf) == 0) {
+                const char *nm = buf + 4;          /* after the inode number */
+                if (!strcmp(nm, ".") || !strcmp(nm, ".."))
+                    continue;
+                if (!fv_join(full, sizeof full, base, nm))
+                    continue;
+                if (is_dir(full)) {
+                    if (cs.subdirs)
+                        scan_dir(full, depth + 1);
+                } else
+                    add_file(full, 0);
+            }
+            Dclosedir(h);
             return;
-        while (Dreaddir(sizeof buf, h, buf) == 0) {
-            const char *nm = buf + 4;          /* after the inode number */
-            if (!strcmp(nm, ".") || !strcmp(nm, ".."))
-                continue;
-            if (strlen(base) + strlen(nm) >= sizeof full)
-                continue;
-            strcpy(full, base);
-            strcat(full, nm);
-            if (is_dir(full)) {
-                if (cs.subdirs)
-                    scan_dir(full, depth + 1);
-            } else
-                add_file(full, 0);
         }
-        Dclosedir(h);
-    } else {
+    }
+    {
         _DTA dta, *old = Fgetdta();
         char pat[260];
         Fsetdta(&dta);
@@ -400,8 +403,8 @@ static void scan_dir(const char *dir, int depth)
                 const char *nm = dta.dta_name;
                 if (!strcmp(nm, ".") || !strcmp(nm, ".."))
                     continue;
-                strcpy(full, base);
-                strcat(full, nm);
+                if (!fv_join(full, sizeof full, base, nm))
+                    continue;
                 if (dta.dta_attribute & FA_DIR) {
                     if (cs.subdirs) {
                         /* the recursion uses its own DTA */
@@ -729,31 +732,20 @@ static int exists(const char *p)
     return Fattrib(p, 0, 0) >= 0;
 }
 
-/* destination name: NAME.IMG, or NAME1.IMG ... if that is taken (and
-   never the source file itself)                                       */
+/* destination name: name.IMG, or name1.IMG ... if that is taken (and
+   never the source file itself). Long names where the destination
+   drive takes them, proper 8.3 names on a TOS drive (fv_make_name).
+   out is 256 bytes.                                                   */
 static int out_name(const char *src, char *out)
 {
-    char stem[64];
-    const char *b = base_name(src), *dot = strrchr(b, '.');
-    size_t n = dot ? (size_t)(dot - b) : strlen(b);
+    char nm[256];
+    const char *ext = cs.pdf ? "PDF" : "IMG";
     int k;
-    if (n > 60) n = 60;
-    memcpy(stem, b, n);
-    stem[n] = 0;
-    if (!n)
-        strcpy(stem, "PICTURE");
-    sprintf(out, "%s%s.%s", cs.dest, stem, cs.pdf ? "PDF" : "IMG");
-    if (!same_path(out, src) && (cs.replace || !exists(out)))
-        return 1;
-    for (k = 1; k < 100; k++) {
-        char st[64];
-        /* keep 8.3 names valid on TOS file systems */
-        int keep = k < 10 ? 7 : 6;
-        strcpy(st, stem);
-        if ((int)strlen(st) > keep && !have_mint)
-            st[keep] = 0;
-        sprintf(out, "%s%s%d.%s", cs.dest, st, k, cs.pdf ? "PDF" : "IMG");
-        if (!same_path(out, src) && !exists(out))
+    for (k = 0; k < 100; k++) {
+        if (!fv_make_name(nm, sizeof nm, cs.dest, src, ext, k) ||
+            !fv_join(out, 256, cs.dest, nm))
+            return 0;
+        if (!same_path(out, src) && ((k == 0 && cs.replace) || !exists(out)))
             return 1;
     }
     return 0;
@@ -784,7 +776,7 @@ static void start_next(void)
         return;
     while (qpos < qn && !cancelling) {
         const char *src = queue[qpos];
-        char out[300];
+        char out[256];
         JOB *j;
         int ft = ftype_detect(src);
         if (!FT_IS_GRAPHIC(ft)) {
@@ -934,7 +926,7 @@ static void cancel_all(void)
 
 static int choose_dest(void)
 {
-    char path[300], name[64] = "";
+    char path[300], name[256] = "";
     char *s;
     if (cs.dest[0])
         strcpy(path, cs.dest);
@@ -1325,7 +1317,7 @@ static void about(void)
 
 static void do_convert_files(void)
 {
-    static char path[300], name[64];
+    static char path[300], name[256];
     char full[400], *s;
     if (!path[0]) {
         strcpy(path, app_folder);
@@ -1337,9 +1329,10 @@ static void do_convert_files(void)
     strcpy(full, path);
     s = strrchr(full, '\\');
     if (s) s[1] = 0;
-    if (name[0])
-        strcat(full, name);
-    else if (s)
+    if (name[0]) {
+        if (!fv_join(full, sizeof full, full, name))
+            return;                         /* longer than a path can be */
+    } else if (s)
         s[0] = 0;                            /* no name: the whole folder */
     add_path(full);
     begin();
@@ -1769,8 +1762,11 @@ int main(int argc, char **argv)
     dbg("AES %04x screen %dx%d planes %d truecolor %d, format %d dest '%s'",
         _AESversion, scr_w, scr_h, scr_planes, dinfo.truecolor, cs.xfmt, cs.dest);
 
+    /* AP_TERM (0x0001: FConv quits on it) and long file names from the
+       file selector (0x0100: its buffers are 256 bytes). Never on older
+       AESes: TOS 1.04 and 2.06 would try to start a program from it. */
     if (_AESversion >= 0x0400 || aes_magic)
-        shel_write(9, 1, 0, 0L, 0L);          /* AP_TERM */
+        shel_write(9, 0x0101, 0, 0L, 0L);
     if (_AESnumapps != 1 || _AESversion >= 0x0400)
         menu_register(ap_id, "  FConv");
 

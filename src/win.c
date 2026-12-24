@@ -1985,27 +1985,22 @@ void win_rerender(VWIN *w)
 
 /* ------------------------------------------------------- palette files */
 
+/* path is 300 bytes; the file selector's name buffer 256 */
 static int pal_select(VWIN *w, char *path, const char *title, int save)
 {
-    char name[64], *s;
+    char name[256], *s;
     strcpy(path, w->path);
     s = strrchr(path, '\\');
-    strcpy(name, s ? s + 1 : path);
     if (s) s[1] = 0; else path[0] = 0;
-    strcat(path, "*.PAL");
-    if (save) {
-        char *d = strrchr(name, '.');
-        if (d) *d = 0;
-        name[8] = 0;
-        strcat(name, ".PAL");
-    } else
+    /* the picture's name with .PAL: long where the drive takes it */
+    if (!save || !fv_make_name(name, sizeof name, path, w->path, "PAL", 0))
         name[0] = 0;
+    strcat(path, "*.PAL");
     if (!file_select(path, name, title) || !name[0])
         return 0;
     s = strrchr(path, '\\');
     if (s) s[1] = 0;
-    strcat(path, name);
-    return 1;
+    return fv_join(path, 300, path, name);
 }
 
 void win_save_palette(VWIN *w)
@@ -2514,24 +2509,23 @@ static void save_answer(int b, void *ctx)
 
 void win_save_img(VWIN *w, int dithered)
 {
-    char path[256], name[64], *d;
+    char path[256], name[256], *d;
 
     if (w->kind != K_IMAGE || !w->img.im.px || win_busy(w))
         return;
     strcpy(path, w->path);
     d = (char *)base_name(path);
-    strcpy(name, d);
     *d = 0;
+    /* the picture's name with .IMG: long where the drive takes it */
+    if (!fv_make_name(name, sizeof name, path, w->path, "IMG", 0))
+        name[0] = 0;
     strcat(path, "*.IMG");
-    d = strrchr(name, '.');
-    if (d) *d = 0;
-    name[8] = 0;
-    strcat(name, ".IMG");
     if (!file_select(path, name, rs(dithered ? S_F_SAVEDITH : S_F_SAVEORIG)))
         return;
     d = strrchr(path, '\\');
     if (d) d[1] = 0;
-    strcat(path, name);
+    if (!name[0] || !fv_join(path, sizeof path, path, name))
+        return;
     if (Fattrib(path, 0, 0) >= 0) {       /* asked in a window: later */
         SAVEQ *q = calloc(1, sizeof *q);
         if (!q)
