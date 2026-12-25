@@ -667,6 +667,32 @@ int wd_key(int ks, int key)
     return 1;
 }
 
+/* --------------------------------------------------------- the desktop */
+
+/* Files were written on the drive of path: the desktop shows them
+ * (SH_WDRAW, 72, word 3 the drive, 0 = A:, -1 all), broadcast with
+ * shel_write mode 7. Only on AES 4 and MagiC: older AESes have no
+ * mode 7 and would take it for something else.                       */
+void desk_changed(const char *path)
+{
+#ifndef PCGEM
+    short msg[8];
+    int c;
+    if (_AESversion < 0x0400 && !aes_magic)
+        return;
+    c = path && path[0] && path[1] == ':' ? (unsigned char)path[0] : 0;
+    if (c >= 'a' && c <= 'z')
+        c -= 'a' - 'A';
+    memset(msg, 0, sizeof msg);
+    msg[0] = 72;                                   /* SH_WDRAW */
+    msg[1] = _AESapid;
+    msg[3] = (c >= 'A' && c <= 'Z') ? c - 'A' : -1;
+    shel_write(7, 0, 0, (char *)msg, 0L);
+#else
+    (void)path;
+#endif
+}
+
 /* ------------------------------------------------------- alert windows */
 
 

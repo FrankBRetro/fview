@@ -756,6 +756,7 @@ static void finish_all(void)
     char t[24];
     running = 0;
     finished = 1;
+    desk_changed(cs.dest);         /* the new files and FCONV.TXT show */
     skip_shown = n_skip;
     log_add(rs(S_FC_SUMMARY), rs(cancelling ? S_FC_CANCELLED : S_FC_DONE),
             n_ok, n_fail, n_skip, secs(now_ms() - batch_t0, t));

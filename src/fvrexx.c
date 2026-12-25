@@ -269,7 +269,9 @@ static long fv_command(void *user, char *line, RxsResult *res)
             n = w->img.im.ncolors;
             memcpy(pal, w->img.pal, n * 3);
         }
-        return pal_save_file(arg, pal, n) ? RXS_RC_ERROR : 0;
+        n = pal_save_file(arg, pal, n);
+        desk_changed(arg);
+        return n ? RXS_RC_ERROR : 0;
     }
     if (!strcmp(cmd, "EXPORT")) {           /* EXPORT file [IMG|PDF] [ORIGINAL|TRUE|SCREEN|MONO] [maxw maxh] */
         int pdf = 0, xfmt = XF_ORIGINAL, e;
@@ -290,6 +292,7 @@ static long fv_command(void *user, char *line, RxsResult *res)
         graf_mouse(BUSYBEE, 0);
         e = convert_picture(w->path, w->ftype, out, xfmt, pdf, mw, mh, &prefs, &dinfo, NULL);
         graf_mouse(ARROW, 0);
+        desk_changed(out);
         if (e) return RXS_RC_ERROR;
         rxs_set_result(res, out, -1);
         return 0;

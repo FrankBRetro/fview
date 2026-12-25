@@ -50,6 +50,9 @@ int     wd_message(const short *msg);
 int     wd_button(int handle, int mx, int my, int clicks);
 int     wd_key(int kstate, int key);
 
+/* files were written on the drive of path: tell the desktop (SH_WDRAW) */
+void    desk_changed(const char *path);
+
 /* ------------------------------------------------------- alert windows */
 
 extern int  wd_alert_tree;          /* the program's T_ALERT         */

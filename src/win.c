@@ -2025,6 +2025,7 @@ void win_save_palette(VWIN *w)
     graf_mouse(BUSYBEE, 0);
     e = pal_save_file(path, pal, n);
     graf_mouse(ARROW, 0);
+    desk_changed(path);
     if (e)
         alert_rs(S_AL_PALSAVE, base_name(path));
 }
@@ -2592,6 +2593,7 @@ static int save_img(VWIN *w, int dithered, const char *path)
         }
     }
     win_end_op(w);
+    desk_changed(path);                   /* the desktop shows the file */
     return e;
 }
 
